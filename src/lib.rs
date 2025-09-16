@@ -35,10 +35,13 @@ pub mod virt_addr {
         fn offset_down(self, by: impl Into<A>) -> Self;
         fn into_raw(self) -> A;
     }
+}
 
-    #[macro_export]
-    #[cfg(feature = "default_impl_macros")]
-    macro_rules! virtual_address_defaults {
+
+
+#[macro_export]
+#[cfg(feature = "default_impl_macros")]
+macro_rules! address_defaults {
         (self.$a_ident:ident) => {
             (@align $a_ident)
         };
@@ -59,7 +62,6 @@ pub mod virt_addr {
             }
         };
     }
-}
 
 mod test {
     #[test]
