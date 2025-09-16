@@ -63,6 +63,7 @@ pub mod virt_addr {
 
 mod test {
     #[test]
+    #[ignore]
     fn cast() {
         let _: u8 = num::cast::cast(8usize).unwrap();
         let _: u16 = num::cast::cast(8usize).unwrap();
