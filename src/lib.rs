@@ -1,7 +1,6 @@
 pub mod virt_addr {
-    use num::{PrimInt, Unsigned};
 
-    pub trait VirtualAddress<A: Unsigned + PrimInt + Copy + Clone + core::ops::Not + num::NumCast>: Copy + Clone + Eq + Ord {
+    pub trait VirtualAddress<A: crate::AddressType>: Copy + Clone + Eq + Ord {
         fn from_raw(addr: A) -> Option<Self>;
 
         fn align_down(self, alignment: impl Into<A>) -> Self;
@@ -72,3 +71,7 @@ mod test {
         let _: u128 = num::cast::cast(8usize).unwrap();
     }
 }
+
+pub trait AddressType: num::Unsigned + num::PrimInt + Copy + Clone + core::ops::Not + num::NumCast {}
+
+impl<T> AddressType for T where T: num::Unsigned + num::PrimInt + Copy + Clone + core::ops::Not + num::NumCast {}
