@@ -34,6 +34,13 @@ pub mod virt_addr {
         fn offset_up(self, by: impl Into<A>) -> Self;
         fn offset_down(self, by: impl Into<A>) -> Self;
         fn into_raw(self) -> A;
+
+        /// Similar to [Self::from_raw] but *does* return canonised metadata.
+        ///
+        /// Default implementation returns calls [Self::into_raw]
+        fn into_raw_canonical(self) -> A {
+            self.into_raw()
+        }
     }
 }
 
