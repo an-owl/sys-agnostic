@@ -37,7 +37,28 @@ pub mod virt_addr {
     }
 }
 
+pub mod physical_address {
 
+    pub trait PhysicalAddress<A: crate::AddressType>: Copy + Clone + Eq + Ord {
+        fn from_raw(addr: A) -> Option<Self>;
+
+        fn align_down(self, alignment: impl Into<A>) -> Self;
+
+        fn align_up(self, alignment: impl Into<A>) -> Self {
+            let alignment = alignment.into();
+            let d = self.align_down(alignment);
+            if self == d {
+                self
+            } else {
+                d.align_up(alignment)
+            }
+        }
+
+        fn offset_up(self, by: impl Into<A>) -> Self;
+        fn offset_down(self, by: impl Into<A>) -> Self;
+        fn into_raw(self) -> A;
+    }
+}
 
 #[macro_export]
 #[cfg(feature = "default_impl_macros")]
