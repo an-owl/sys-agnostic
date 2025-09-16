@@ -1,0 +1,10 @@
+[package]
+name = "sys-agnostic"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+default_impl_macros = []
+
+[dependencies]
+num = "0.4.3"
