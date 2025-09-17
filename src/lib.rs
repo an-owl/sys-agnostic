@@ -64,6 +64,11 @@ pub mod physical_address {
         fn offset_up(self, by: impl Into<A>) -> Self;
         fn offset_down(self, by: impl Into<A>) -> Self;
         fn into_raw(self) -> A;
+
+        fn cast<V: crate::AddressType,P: PhysicalAddress<V>>(self) -> Option<P> where A: TryInto<V> {
+            let v = self.into_raw().try_into().ok()?;
+            P::from_raw(v)
+        }
     }
 }
 
