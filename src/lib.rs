@@ -1,6 +1,12 @@
 pub mod virt_addr {
 
+    /// This trait represents a canonical virtual memory address.
+    ///
+    /// Some trait methods cannot have default implementations because they may clobber any
+    /// metadata these can be implemented automatically via [crate::address_defaults]
     pub trait VirtualAddress<A: crate::AddressType>: Copy + Clone + Eq + Ord {
+
+        /// Takes a raw address and returns a canonised address.
         fn from_raw(addr: A) -> Option<Self>;
 
         fn align_down(self, alignment: impl Into<A>) -> Self;
@@ -33,6 +39,9 @@ pub mod virt_addr {
 
         fn offset_up(self, by: impl Into<A>) -> Self;
         fn offset_down(self, by: impl Into<A>) -> Self;
+
+        /// Returns the address of `self` this should not return any metadata if any is present even
+        /// if that decanonises self.
         fn into_raw(self) -> A;
 
         /// Similar to [Self::from_raw] but *does* return canonised metadata.
@@ -46,7 +55,16 @@ pub mod virt_addr {
 
 pub mod physical_address {
 
+    /// This trait represents a physical memory address.
+    ///
+    /// Physical memory address may need to be truncated or expanded for use in drivers,
+    /// the [Self::cast] method will automatically cast between types.
+    ///
+    /// Some trait methods cannot have default implementations because they may clobber any
+    /// metadata these can be implemented automatically via [crate::address_defaults]
     pub trait PhysicalAddress<A: crate::AddressType>: Copy + Clone + Eq + Ord {
+
+        /// Returns a valid physical address from a raw address value.
         fn from_raw(addr: A) -> Option<Self>;
 
         fn align_down(self, alignment: impl Into<A>) -> Self;
@@ -63,8 +81,15 @@ pub mod physical_address {
 
         fn offset_up(self, by: impl Into<A>) -> Self;
         fn offset_down(self, by: impl Into<A>) -> Self;
+
+        /// Returns the raw value of `self`.
         fn into_raw(self) -> A;
 
+        /// Casts self into another implementation of [PhysicalAddress].
+        /// This will both truncate and extend addresses as well as cast into other (equal) types.
+        ///
+        /// This will only ever return `None` when truncating the address and the value of `self`
+        /// is greater than `V::MAX`.
         fn cast<V: crate::AddressType,P: PhysicalAddress<V>>(self) -> Option<P> where A: TryInto<V> {
             let v = self.into_raw().try_into().ok()?;
             P::from_raw(v)
