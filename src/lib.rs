@@ -9,6 +9,10 @@ pub mod virt_addr {
         /// Takes a raw address and returns a canonised address.
         fn from_raw(addr: A) -> Option<Self>;
 
+        fn is_aligned_to(&self, align: impl Into<A>) -> bool {
+            self.align_down(align) == *self
+        }
+
         fn align_down(self, alignment: impl Into<A>) -> Self;
 
         fn align_up(self, alignment: impl Into<A>) -> Self {
@@ -49,6 +53,77 @@ pub mod virt_addr {
         /// Default implementation returns calls [Self::into_raw]
         fn into_raw_canonical(self) -> A {
             self.into_raw()
+        }
+    }
+
+    #[derive(Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Debug)]
+    pub struct Page<const PAGE_OFFSET: usize, A: crate::AddressType,V: VirtualAddress<A>> {
+        base: V,
+        _p: std::marker::PhantomData<A>,
+    }
+
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> Page<PAGE_OFFSET,A,V> {
+
+        pub fn new_containing(address: V) -> Self {
+            let base = address.align_down((num::one::<A>() << PAGE_OFFSET));
+            Self {
+                base,
+                _p: core::marker::PhantomData,
+            }
+        }
+
+        pub fn new_from_base(address: V) -> Option<Self> {
+            if address.is_aligned_to(A::one() << PAGE_OFFSET) {
+                Some(
+                    Self {
+                        base: address,
+                        _p: core::marker::PhantomData,
+                    }
+                )
+            } else {
+                None
+            }
+        }
+
+
+        /// Returns the base address of the page.
+        pub fn base(self) -> V {
+            self.base
+        }
+
+        /// Returns the last address of the page.
+        ///
+        /// e.g. if `page.base()` is `4096` and `PAGE_OFFSET` is `12` (page size of `4096`) then
+        /// `page.end()` will return `8191`.
+        pub fn end(self) -> V {
+            self.base.offset_up((A::one() << PAGE_OFFSET) - A::one())
+        }
+    }
+
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> core::ops::Add<A> for Page<PAGE_OFFSET,A,V> {
+        type Output = Self;
+
+        fn add(mut self, rhs: A) -> Self::Output {
+            self.base = self.base.offset_up(rhs);
+            self
+        }
+    }
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> core::ops::AddAssign<A> for Page<PAGE_OFFSET,A,V> {
+        fn add_assign(&mut self, rhs: A) {
+            *self = *self + rhs;
+        }
+    }
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> core::ops::Sub<A> for Page<PAGE_OFFSET,A,V> {
+        type Output = Self;
+
+        fn sub(mut self, rhs: A) -> Self::Output {
+            self.base = self.base().offset_down(rhs);
+            self
+        }
+    }
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> core::ops::SubAssign<A> for Page<PAGE_OFFSET,A,V> {
+        fn sub_assign(&mut self, rhs: A) {
+            *self = *self - rhs;
         }
     }
 }
