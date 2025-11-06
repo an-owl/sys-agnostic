@@ -221,11 +221,8 @@ pub mod physical_address {
         ///
         /// This will only ever return `None` when truncating the address and the value of `self`
         /// is greater than `V::MAX`.
-        fn cast<V: crate::AddressType, P: PhysicalAddress<V>>(self) -> Option<P>
-        where
-            A: TryInto<V>,
-        {
-            let v = self.into_raw().try_into().ok()?;
+        fn cast<V: crate::AddressType, P: PhysicalAddress<V>>(self) -> Option<P> {
+            let v = num::cast(self.into_raw())?;
             P::from_raw(v)
         }
     }
@@ -381,7 +378,6 @@ pub trait AddressType:
     + num::NumCast
     + core::ops::Shl<usize, Output = Self>
     + core::ops::Shr<usize, Output = Self>
-    + From<usize>
 {
 }
 
@@ -394,7 +390,6 @@ impl<T> AddressType for T where
         + num::NumCast
         + core::ops::Shl<usize, Output = Self>
         + core::ops::Shr<usize, Output = Self>
-        + From<usize>
 {
 }
 
@@ -453,7 +448,7 @@ macro_rules! def_page_iterator {
             }
 
             fn nth(&mut self, n: usize) -> Option<Self::Item> {
-                match self.start.checked_add(Into::<A>::into(n)) {
+                match self.start.checked_add(num::cast::<_,A>(n)?) {
                     Some(n) => {
                         self.start = n;
                         return Some(n)
