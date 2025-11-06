@@ -6,7 +6,6 @@ pub mod virt_addr {
     /// Some trait methods cannot have default implementations because they may clobber any
     /// metadata these can be implemented automatically via [crate::address_defaults]
     pub trait VirtualAddress<A: crate::AddressType>: Copy + Clone + Eq + Ord {
-
         /// Takes a raw address and returns a canonised address.
         fn from_raw(addr: A) -> Option<Self>;
 
@@ -29,13 +28,13 @@ pub mod virt_addr {
         fn align_down_to<T>(self) -> Self {
             let u: Option<A> = num::cast::cast(align_of::<T>());
             // SAFETY: This crate::tests::ok_casts guarantees that this will return Some
-            self.align_down( unsafe { u.unwrap_unchecked() })
+            self.align_down(unsafe { u.unwrap_unchecked() })
         }
 
         fn align_up_to<T>(self) -> Self {
             let u: Option<A> = num::cast::cast(align_of::<T>());
             // SAFETY: This crate::tests::ok_casts guarantees that this will return Some
-            self.align_up( unsafe { u.unwrap_unchecked() })
+            self.align_up(unsafe { u.unwrap_unchecked() })
         }
 
         fn is_null(&self) -> bool {
@@ -64,12 +63,14 @@ pub mod virt_addr {
 
     /// Represents a page of memory of the size and alignment of `1 << PAGE_OFFSET`.
     #[derive(Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Debug)]
-    pub struct Page<const PAGE_OFFSET: usize, A: crate::AddressType,V: VirtualAddress<A>> {
+    pub struct Page<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> {
         base: V,
         _p: std::marker::PhantomData<A>,
     }
 
-    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> Page<PAGE_OFFSET,A,V> {
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>>
+        Page<PAGE_OFFSET, A, V>
+    {
         pub const PAGE_SIZE: usize = 1 << PAGE_OFFSET;
 
         pub fn new_containing(address: V) -> Self {
@@ -82,17 +83,14 @@ pub mod virt_addr {
 
         pub fn new_from_base(address: V) -> Option<Self> {
             if address.is_aligned_to(A::one() << PAGE_OFFSET) {
-                Some(
-                    Self {
-                        base: address,
-                        _p: core::marker::PhantomData,
-                    }
-                )
+                Some(Self {
+                    base: address,
+                    _p: core::marker::PhantomData,
+                })
             } else {
                 None
             }
         }
-
 
         /// Returns the base address of the page.
         pub fn base(self) -> V {
@@ -105,7 +103,9 @@ pub mod virt_addr {
         /// `page.end()` will return `8191`.
         pub fn end(self) -> V {
             // This wont overflow, because that requires teh arch to have a non-page-aligned address boundary.
-            self.base.offset_up((A::one() << PAGE_OFFSET) - A::one()).unwrap()
+            self.base
+                .offset_up((A::one() << PAGE_OFFSET) - A::one())
+                .unwrap()
         }
 
         /// Returns [Self::PAGE_SIZE] but takes `self` for convenience.
@@ -113,22 +113,28 @@ pub mod virt_addr {
             Self::PAGE_SIZE
         }
 
-        pub fn checked_add(&self,rhs: impl Into<A>) -> Option<Self> {
+        pub fn checked_add(&self, rhs: impl Into<A>) -> Option<Self> {
             Some(Self {
-                base: self.base.offset_up(rhs.into() * (A::one() << PAGE_OFFSET))?,
+                base: self
+                    .base
+                    .offset_up(rhs.into() * (A::one() << PAGE_OFFSET))?,
                 _p: core::marker::PhantomData,
             })
         }
 
-        pub fn checked_sub(&self,rhs: impl Into<A>) -> Option<Self> {
+        pub fn checked_sub(&self, rhs: impl Into<A>) -> Option<Self> {
             Some(Self {
-                base: self.base.offset_down(rhs.into() * (A::one() << PAGE_OFFSET))?,
+                base: self
+                    .base
+                    .offset_down(rhs.into() * (A::one() << PAGE_OFFSET))?,
                 _p: core::marker::PhantomData,
             })
         }
     }
 
-    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> core::ops::Add<A> for Page<PAGE_OFFSET,A,V> {
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> core::ops::Add<A>
+        for Page<PAGE_OFFSET, A, V>
+    {
         type Output = Self;
 
         fn add(mut self, rhs: A) -> Self::Output {
@@ -136,20 +142,29 @@ pub mod virt_addr {
             self
         }
     }
-    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> core::ops::AddAssign<A> for Page<PAGE_OFFSET,A,V> {
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>>
+        core::ops::AddAssign<A> for Page<PAGE_OFFSET, A, V>
+    {
         fn add_assign(&mut self, rhs: A) {
             *self = *self + rhs;
         }
     }
-    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> core::ops::Sub<A> for Page<PAGE_OFFSET,A,V> {
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> core::ops::Sub<A>
+        for Page<PAGE_OFFSET, A, V>
+    {
         type Output = Self;
 
         fn sub(mut self, rhs: A) -> Self::Output {
-            self.base = self.base().offset_down(rhs).expect("Failed to offset address");
+            self.base = self
+                .base()
+                .offset_down(rhs)
+                .expect("Failed to offset address");
             self
         }
     }
-    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> core::ops::SubAssign<A> for Page<PAGE_OFFSET,A,V> {
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>>
+        core::ops::SubAssign<A> for Page<PAGE_OFFSET, A, V>
+    {
         fn sub_assign(&mut self, rhs: A) {
             *self = *self - rhs;
         }
@@ -175,7 +190,6 @@ pub mod physical_address {
     /// Some trait methods cannot have default implementations because they may clobber any
     /// metadata these can be implemented automatically via [crate::address_defaults]
     pub trait PhysicalAddress<A: crate::AddressType>: Copy + Clone + Eq + Ord {
-
         /// Returns a valid physical address from a raw address value.
         fn from_raw(addr: A) -> Option<Self>;
 
@@ -207,7 +221,10 @@ pub mod physical_address {
         ///
         /// This will only ever return `None` when truncating the address and the value of `self`
         /// is greater than `V::MAX`.
-        fn cast<V: crate::AddressType,P: PhysicalAddress<V>>(self) -> Option<P> where A: TryInto<V> {
+        fn cast<V: crate::AddressType, P: PhysicalAddress<V>>(self) -> Option<P>
+        where
+            A: TryInto<V>,
+        {
             let v = self.into_raw().try_into().ok()?;
             P::from_raw(v)
         }
@@ -219,8 +236,9 @@ pub mod physical_address {
         _p: std::marker::PhantomData<A>,
     }
 
-    impl<const PAGE_OFFSET: usize, A: crate::AddressType, P: PhysicalAddress<A>> PhysicalFrame<PAGE_OFFSET, A, P> {
-
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, P: PhysicalAddress<A>>
+        PhysicalFrame<PAGE_OFFSET, A, P>
+    {
         pub const PAGE_SIZE: usize = 1 << PAGE_OFFSET;
 
         pub fn new_containing(address: P) -> Self {
@@ -233,17 +251,14 @@ pub mod physical_address {
 
         pub fn new_from_base(address: P) -> Option<Self> {
             if address.align_down(A::one() << PAGE_OFFSET) == address {
-                Some(
-                    Self {
-                        base: address,
-                        _p: core::marker::PhantomData,
-                    }
-                )
+                Some(Self {
+                    base: address,
+                    _p: core::marker::PhantomData,
+                })
             } else {
                 None
             }
         }
-
 
         /// Returns the base address of the page.
         pub fn base(self) -> P {
@@ -256,7 +271,9 @@ pub mod physical_address {
         /// `page.end()` will return `8191`.
         pub fn end(self) -> P {
             // I dont expect that this can return a non-canonical address. Because I dont expect it to be possible for any architecture to not end on a page boundary
-            self.base.offset_up((A::one() << PAGE_OFFSET) - A::one()).unwrap()
+            self.base
+                .offset_up((A::one() << PAGE_OFFSET) - A::one())
+                .unwrap()
         }
 
         /// Returns [Self::PAGE_SIZE] but takes `self` for convenience.
@@ -264,22 +281,28 @@ pub mod physical_address {
             Self::PAGE_SIZE
         }
 
-        pub fn checked_add(&self,rhs: impl Into<A>) -> Option<Self> {
+        pub fn checked_add(&self, rhs: impl Into<A>) -> Option<Self> {
             Some(Self {
-                base: self.base.offset_up(rhs.into() * (A::one() << PAGE_OFFSET))?,
+                base: self
+                    .base
+                    .offset_up(rhs.into() * (A::one() << PAGE_OFFSET))?,
                 _p: core::marker::PhantomData,
             })
         }
 
-        pub fn checked_sub(&self,rhs: impl Into<A>) -> Option<Self> {
+        pub fn checked_sub(&self, rhs: impl Into<A>) -> Option<Self> {
             Some(Self {
-                base: self.base.offset_down(rhs.into() * (A::one() << PAGE_OFFSET))?,
+                base: self
+                    .base
+                    .offset_down(rhs.into() * (A::one() << PAGE_OFFSET))?,
                 _p: core::marker::PhantomData,
             })
         }
     }
 
-    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>> core::ops::Add<A> for PhysicalFrame<PAGE_OFFSET, A, V> {
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>> core::ops::Add<A>
+        for PhysicalFrame<PAGE_OFFSET, A, V>
+    {
         type Output = Self;
 
         fn add(mut self, rhs: A) -> Self::Output {
@@ -288,25 +311,33 @@ pub mod physical_address {
         }
     }
 
-    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>> core::ops::AddAssign<A> for PhysicalFrame<PAGE_OFFSET, A, V> {
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>>
+        core::ops::AddAssign<A> for PhysicalFrame<PAGE_OFFSET, A, V>
+    {
         fn add_assign(&mut self, rhs: A) {
             *self = *self + rhs;
         }
     }
-    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>> core::ops::Sub<A> for PhysicalFrame<PAGE_OFFSET, A, V> {
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>> core::ops::Sub<A>
+        for PhysicalFrame<PAGE_OFFSET, A, V>
+    {
         type Output = Self;
 
         fn sub(mut self, rhs: A) -> Self::Output {
-            self.base = self.base().offset_down(rhs).expect("Failed to offset address");
+            self.base = self
+                .base()
+                .offset_down(rhs)
+                .expect("Failed to offset address");
             self
         }
     }
-    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>> core::ops::SubAssign<A> for PhysicalFrame<PAGE_OFFSET, A, V> {
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>>
+        core::ops::SubAssign<A> for PhysicalFrame<PAGE_OFFSET, A, V>
+    {
         fn sub_assign(&mut self, rhs: A) {
             *self = *self - rhs;
         }
     }
-
 
     pub struct FrameIterator<const PAGE_OFFSET: usize, A: crate::AddressType, P: PhysicalAddress<A>> {
         start: PhysicalFrame<PAGE_OFFSET, A, P>,
@@ -315,9 +346,6 @@ pub mod physical_address {
     }
 
     def_page_iterator!(FrameIterator,PhysicalFrame<PAGE_OFFSET,A,P>,PhysicalAddress<A>);
-
-
-
 }
 
 #[macro_export]
@@ -344,10 +372,31 @@ macro_rules! address_defaults {
     };
 }
 
-pub trait AddressType: num::Unsigned + num::Integer + Copy + Clone + core::ops::Not + num::NumCast + core::ops::Shl<usize, Output = Self> + core::ops::Shr<usize, Output = Self> + From<usize> {}
+pub trait AddressType:
+    num::Unsigned
+    + num::Integer
+    + Copy
+    + Clone
+    + core::ops::Not
+    + num::NumCast
+    + core::ops::Shl<usize, Output = Self>
+    + core::ops::Shr<usize, Output = Self>
+    + From<usize>
+{
+}
 
-impl<T> AddressType for T where T: num::Unsigned + num::Integer + Copy + Clone + core::ops::Not + num::NumCast + core::ops::Shl<usize, Output = Self> + core::ops::Shr<usize, Output = Self> + From<usize> {}
-
+impl<T> AddressType for T where
+    T: num::Unsigned
+        + num::Integer
+        + Copy
+        + Clone
+        + core::ops::Not
+        + num::NumCast
+        + core::ops::Shl<usize, Output = Self>
+        + core::ops::Shr<usize, Output = Self>
+        + From<usize>
+{
+}
 
 macro_rules! def_page_iterator {
     ($name:ident,$page_ty:ty,$addr_trait:path) => {
