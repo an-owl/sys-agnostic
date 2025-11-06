@@ -323,26 +323,26 @@ pub mod physical_address {
 #[macro_export]
 #[cfg(feature = "default_impl_macros")]
 macro_rules! address_defaults {
-        (self.$a_ident:ident) => {
-            (@align $a_ident)
-        };
-        (@align $a_ident:ident) => {
-            fn align_to(self, alignment: impl Into<A>) -> Self {
-                let alignment = alignment.into();
-                self.$a_ident & !(alignment - num::One::one())
-            }
-        };
-        (@offeset_up $a_ident:ident) => {
-            fn offset(self, by: impl Into<A>) -> Self {
-                self.$a_ident + by.into()
-            }
-        };
-        (@offeset_down $a_ident:ident) => {
-            fn offset(self, by: impl Into<A>) -> Self {
-                self.$a_ident - by.into()
-            }
-        };
-    }
+    (self.$a_ident:ident) => {
+        (@align $a_ident)
+    };
+    (@align $a_ident:ident) => {
+        fn align_to(self, alignment: impl Into<A>) -> Self {
+            let alignment = alignment.into();
+            self.$a_ident & !(alignment - num::One::one())
+        }
+    };
+    (@offeset_up $a_ident:ident) => {
+        fn offset(self, by: impl Into<A>) -> Self {
+            self.$a_ident + by.into()
+        }
+    };
+    (@offeset_down $a_ident:ident) => {
+        fn offset(self, by: impl Into<A>) -> Self {
+            self.$a_ident - by.into()
+        }
+    };
+}
 
 pub trait AddressType: num::Unsigned + num::Integer + Copy + Clone + core::ops::Not + num::NumCast + core::ops::Shl<usize, Output = Self> + core::ops::Shr<usize, Output = Self> + From<usize> {}
 
