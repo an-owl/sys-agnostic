@@ -21,7 +21,7 @@ pub mod virt_addr {
             if self == d {
                 self
             } else {
-                d.offset_up(alignment)
+                d.offset_up(alignment).unwrap() // This shouldn't fail unless this will cause the address to overflow
             }
         }
 
@@ -41,8 +41,13 @@ pub mod virt_addr {
             self.into_raw() == num::zero()
         }
 
-        fn offset_up(self, by: impl Into<A>) -> Self;
-        fn offset_down(self, by: impl Into<A>) -> Self;
+        /// Increments `self` by `by` bytes.
+        /// Returns a result only if the result is a valid address.
+        fn offset_up(self, by: impl Into<A>) -> Option<Self>;
+
+        /// Decrements `self` by `by` bytes.
+        /// Returns a result only if the result is a valid address.
+        fn offset_down(self, by: impl Into<A>) -> Option<Self>;
 
         /// Returns the address of `self` this should not return any metadata if any is present even
         /// if that decanonises self.
@@ -56,6 +61,7 @@ pub mod virt_addr {
         }
     }
 
+    /// Represents a page of memory of the size and alignment of `1 << PAGE_OFFSET`.
     #[derive(Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Debug)]
     pub struct Page<const PAGE_OFFSET: usize, A: crate::AddressType,V: VirtualAddress<A>> {
         base: V,
@@ -66,7 +72,7 @@ pub mod virt_addr {
         pub const PAGE_SIZE: usize = 1 << PAGE_OFFSET;
 
         pub fn new_containing(address: V) -> Self {
-            let base = address.align_down((num::one::<A>() << PAGE_OFFSET));
+            let base = address.align_down(num::one::<A>() << PAGE_OFFSET);
             Self {
                 base,
                 _p: core::marker::PhantomData,
@@ -97,12 +103,27 @@ pub mod virt_addr {
         /// e.g. if `page.base()` is `4096` and `PAGE_OFFSET` is `12` (page size of `4096`) then
         /// `page.end()` will return `8191`.
         pub fn end(self) -> V {
-            self.base.offset_up((A::one() << PAGE_OFFSET) - A::one())
+            // This wont overflow, because that requires teh arch to have a non-page-aligned address boundary.
+            self.base.offset_up((A::one() << PAGE_OFFSET) - A::one()).unwrap()
         }
 
         /// Returns [Self::PAGE_SIZE] but takes `self` for convenience.
         pub fn get_page_size(&self) -> usize {
             Self::PAGE_SIZE
+        }
+
+        pub fn checked_add(&self,rhs: impl Into<A>) -> Option<Self> {
+            Some(Self {
+                base: self.base.offset_up(rhs.into() * (A::one() << PAGE_OFFSET))?,
+                _p: core::marker::PhantomData,
+            })
+        }
+
+        pub fn checked_sub(&self,rhs: impl Into<A>) -> Option<Self> {
+            Some(Self {
+                base: self.base.offset_down(rhs.into() * (A::one() << PAGE_OFFSET))?,
+                _p: core::marker::PhantomData,
+            })
         }
     }
 
@@ -110,7 +131,7 @@ pub mod virt_addr {
         type Output = Self;
 
         fn add(mut self, rhs: A) -> Self::Output {
-            self.base = self.base.offset_up(rhs);
+            self.base = self.base.offset_up(rhs).expect("Failed to offset address");
             self
         }
     }
@@ -123,7 +144,7 @@ pub mod virt_addr {
         type Output = Self;
 
         fn sub(mut self, rhs: A) -> Self::Output {
-            self.base = self.base().offset_down(rhs);
+            self.base = self.base().offset_down(rhs).expect("Failed to offset address");
             self
         }
     }
@@ -135,6 +156,7 @@ pub mod virt_addr {
 }
 
 pub mod physical_address {
+    use crate::def_page_iterator;
 
     /// This trait represents a physical memory address.
     ///
@@ -160,8 +182,13 @@ pub mod physical_address {
             }
         }
 
-        fn offset_up(self, by: impl Into<A>) -> Self;
-        fn offset_down(self, by: impl Into<A>) -> Self;
+        /// Increments `self` by `by` bytes.
+        /// Returns a result only if the result is a valid address.
+        fn offset_up(self, by: impl Into<A>) -> Option<Self>;
+
+        /// Decrements `self` by `by` bytes.
+        /// Returns a result only if the result is a valid address.
+        fn offset_down(self, by: impl Into<A>) -> Option<Self>;
 
         /// Returns the raw value of `self`.
         fn into_raw(self) -> A;
@@ -228,14 +255,14 @@ pub mod physical_address {
             Self::PAGE_SIZE
         }
 
-        fn checked_add(&self,rhs: impl Into<A>) -> Option<Self> {
+        pub fn checked_add(&self,rhs: impl Into<A>) -> Option<Self> {
             Some(Self {
                 base: self.base.offset_up(rhs.into() * (A::one() << PAGE_OFFSET))?,
                 _p: core::marker::PhantomData,
             })
         }
 
-        fn checked_sub(&self,rhs: impl Into<A>) -> Option<Self> {
+        pub fn checked_sub(&self,rhs: impl Into<A>) -> Option<Self> {
             Some(Self {
                 base: self.base.offset_down(rhs.into() * (A::one() << PAGE_OFFSET))?,
                 _p: core::marker::PhantomData,
@@ -311,4 +338,31 @@ mod test {
 
 pub trait AddressType: num::Unsigned + num::PrimInt + Copy + Clone + core::ops::Not + num::NumCast {}
 
-impl<T> AddressType for T where T: num::Unsigned + num::PrimInt + Copy + Clone + core::ops::Not + num::NumCast {}
+    (@de_iterator,$name:ident,$page_ty:ty,$addr_trait:path) => {
+        impl <const PAGE_OFFSET: usize, A: $crate::AddressType, P: $addr_trait> ::core::iter::DoubleEndedIterator for $name<PAGE_OFFSET, A, $page_ty> {
+            fn next_back(&mut self) -> Option<Self::Item> {
+                if self.end > self.start {
+                    let r = self.end;
+                    self.end = self.end.checked_sub(1)?;
+                    Some(r)
+                } else {
+                    None
+                }
+            }
+
+            fn nth_back(&mut self, n: usize) -> Option<Self::Item> {
+                match self.end.checked_sub(n) {
+                    Some(r) => {
+                        self.end = self.end.checked_sub(n+1).unwrap_or(r);
+                        return Some(r)
+                    },
+                    None => {
+                        self.end = self.start;
+                        return None
+                    },
+                }
+            }
+        }
+    };
+}
+pub(crate) use def_page_iterator;
