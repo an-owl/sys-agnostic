@@ -170,6 +170,101 @@ pub mod physical_address {
             P::from_raw(v)
         }
     }
+
+    #[derive(Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Debug)]
+    pub struct PhysicalFrame<const PAGE_OFFSET: usize, A: crate::AddressType, P: PhysicalAddress<A>> {
+        base: P,
+        _p: std::marker::PhantomData<A>,
+    }
+
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, P: PhysicalAddress<A>> PhysicalFrame<PAGE_OFFSET, A, P> {
+
+        pub const PAGE_SIZE: usize = 1 << PAGE_OFFSET;
+
+        pub fn new_containing(address: P) -> Self {
+            let base = address.align_down(num::one::<A>() << PAGE_OFFSET);
+            Self {
+                base,
+                _p: core::marker::PhantomData,
+            }
+        }
+
+        pub fn new_from_base(address: P) -> Option<Self> {
+            if address.align_down(A::one() << PAGE_OFFSET) == address {
+                Some(
+                    Self {
+                        base: address,
+                        _p: core::marker::PhantomData,
+                    }
+                )
+            } else {
+                None
+            }
+        }
+
+
+        /// Returns the base address of the page.
+        pub fn base(self) -> P {
+            self.base
+        }
+
+        /// Returns the last address of the page.
+        ///
+        /// e.g. if `page.base()` is `4096` and `PAGE_OFFSET` is `12` (page size of `4096`) then
+        /// `page.end()` will return `8191`.
+        pub fn end(self) -> P {
+            // I dont expect that this can return a non-canonical address. Because I dont expect it to be possible for any architecture to not end on a page boundary
+            self.base.offset_up((A::one() << PAGE_OFFSET) - A::one()).unwrap()
+        }
+
+        /// Returns [Self::PAGE_SIZE] but takes `self` for convenience.
+        pub fn page_size(&self) -> usize {
+            Self::PAGE_SIZE
+        }
+
+        fn checked_add(&self,rhs: impl Into<A>) -> Option<Self> {
+            Some(Self {
+                base: self.base.offset_up(rhs.into() * (A::one() << PAGE_OFFSET))?,
+                _p: core::marker::PhantomData,
+            })
+        }
+
+        fn checked_sub(&self,rhs: impl Into<A>) -> Option<Self> {
+            Some(Self {
+                base: self.base.offset_down(rhs.into() * (A::one() << PAGE_OFFSET))?,
+                _p: core::marker::PhantomData,
+            })
+        }
+    }
+
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>> core::ops::Add<A> for PhysicalFrame<PAGE_OFFSET, A, V> {
+        type Output = Self;
+
+        fn add(mut self, rhs: A) -> Self::Output {
+            self.base = self.base.offset_up(rhs).expect("Failed to offset address");
+            self
+        }
+    }
+
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>> core::ops::AddAssign<A> for PhysicalFrame<PAGE_OFFSET, A, V> {
+        fn add_assign(&mut self, rhs: A) {
+            *self = *self + rhs;
+        }
+    }
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>> core::ops::Sub<A> for PhysicalFrame<PAGE_OFFSET, A, V> {
+        type Output = Self;
+
+        fn sub(mut self, rhs: A) -> Self::Output {
+            self.base = self.base().offset_down(rhs).expect("Failed to offset address");
+            self
+        }
+    }
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>> core::ops::SubAssign<A> for PhysicalFrame<PAGE_OFFSET, A, V> {
+        fn sub_assign(&mut self, rhs: A) {
+            *self = *self - rhs;
+        }
+    }
+
 }
 
 #[macro_export]
