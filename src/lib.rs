@@ -43,11 +43,17 @@ pub mod virt_addr {
 
         /// Increments `self` by `by` bytes.
         /// Returns a result only if the result is a valid address.
-        fn offset_up(self, by: impl Into<A>) -> Option<Self>;
+        fn offset_up(self, by: impl Into<A>) -> Option<Self> {
+            let new = Self::from_raw(self.into_raw() + by.into())?;
+            if new < self { None } else { Some(new) }
+        }
 
         /// Decrements `self` by `by` bytes.
         /// Returns a result only if the result is a valid address.
-        fn offset_down(self, by: impl Into<A>) -> Option<Self>;
+        fn offset_down(self, by: impl Into<A>) -> Option<Self> {
+            let new = Self::from_raw(self.into_raw() - by.into())?;
+            if new < self { None } else { Some(new) }
+        }
 
         /// Returns the address of `self` this should not return any metadata if any is present even
         /// if that decanonises self.
@@ -207,11 +213,17 @@ pub mod physical_address {
 
         /// Increments `self` by `by` bytes.
         /// Returns a result only if the result is a valid address.
-        fn offset_up(self, by: impl Into<A>) -> Option<Self>;
+        fn offset_up(self, by: impl Into<A>) -> Option<Self> {
+            let new = Self::from_raw(self.into_raw() + by.into())?;
+            if new < self { None } else { Some(new) }
+        }
 
         /// Decrements `self` by `by` bytes.
         /// Returns a result only if the result is a valid address.
-        fn offset_down(self, by: impl Into<A>) -> Option<Self>;
+        fn offset_down(self, by: impl Into<A>) -> Option<Self> {
+            let new = Self::from_raw(self.into_raw() - by.into())?;
+            if new < self { None } else { Some(new) }
+        }
 
         /// Returns the raw value of `self`.
         fn into_raw(self) -> A;
