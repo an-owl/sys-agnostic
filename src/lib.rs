@@ -63,6 +63,7 @@ pub mod virt_addr {
     }
 
     impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> Page<PAGE_OFFSET,A,V> {
+        pub const PAGE_SIZE: usize = 1 << PAGE_OFFSET;
 
         pub fn new_containing(address: V) -> Self {
             let base = address.align_down((num::one::<A>() << PAGE_OFFSET));
@@ -97,6 +98,11 @@ pub mod virt_addr {
         /// `page.end()` will return `8191`.
         pub fn end(self) -> V {
             self.base.offset_up((A::one() << PAGE_OFFSET) - A::one())
+        }
+
+        /// Returns [Self::PAGE_SIZE] but takes `self` for convenience.
+        pub fn get_page_size(&self) -> usize {
+            Self::PAGE_SIZE
         }
     }
 
