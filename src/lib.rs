@@ -344,18 +344,6 @@ macro_rules! address_defaults {
         };
     }
 
-mod test {
-    #[test]
-    #[ignore]
-    fn cast() {
-        let _: u8 = num::cast::cast(8usize).unwrap();
-        let _: u16 = num::cast::cast(8usize).unwrap();
-        let _: u32 = num::cast::cast(8usize).unwrap();
-        let _: u64 = num::cast::cast(8usize).unwrap();
-        let _: u128 = num::cast::cast(8usize).unwrap();
-    }
-}
-
 pub trait AddressType: num::Unsigned + num::Integer + Copy + Clone + core::ops::Not + num::NumCast + core::ops::Shl<usize, Output = Self> + core::ops::Shr<usize, Output = Self> + From<usize> {}
 
 impl<T> AddressType for T where T: num::Unsigned + num::Integer + Copy + Clone + core::ops::Not + num::NumCast + core::ops::Shl<usize, Output = Self> + core::ops::Shr<usize, Output = Self> + From<usize> {}
@@ -470,3 +458,15 @@ macro_rules! def_page_iterator {
     };
 }
 pub(crate) use def_page_iterator;
+
+mod test {
+    #[test]
+    #[ignore]
+    fn cast() {
+        let _: u8 = num::cast::cast(8usize).unwrap();
+        let _: u16 = num::cast::cast(8usize).unwrap();
+        let _: u32 = num::cast::cast(8usize).unwrap();
+        let _: u64 = num::cast::cast(8usize).unwrap();
+        let _: u128 = num::cast::cast(8usize).unwrap();
+    }
+}
