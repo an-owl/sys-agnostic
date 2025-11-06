@@ -1,4 +1,5 @@
 pub mod virt_addr {
+    use crate::def_page_iterator;
 
     /// This trait represents a canonical virtual memory address.
     ///
@@ -153,6 +154,14 @@ pub mod virt_addr {
             *self = *self - rhs;
         }
     }
+
+    pub struct PageIterator<const PAGE_OFFSET: usize, A: crate::AddressType, P: VirtualAddress<A>> {
+        start: Page<PAGE_OFFSET, A, P>,
+        end: Page<PAGE_OFFSET, A, P>,
+        _a: std::marker::PhantomData<A>,
+    }
+
+    def_page_iterator!(PageIterator,Page<PAGE_OFFSET,A,P>,VirtualAddress<A>);
 }
 
 pub mod physical_address {
@@ -298,6 +307,17 @@ pub mod physical_address {
         }
     }
 
+
+    pub struct FrameIterator<const PAGE_OFFSET: usize, A: crate::AddressType, P: PhysicalAddress<A>> {
+        start: PhysicalFrame<PAGE_OFFSET, A, P>,
+        end: PhysicalFrame<PAGE_OFFSET, A, P>,
+        _a: std::marker::PhantomData<A>,
+    }
+
+    def_page_iterator!(FrameIterator,PhysicalFrame<PAGE_OFFSET,A,P>,PhysicalAddress<A>);
+
+
+
 }
 
 #[macro_export]
@@ -336,7 +356,91 @@ mod test {
     }
 }
 
-pub trait AddressType: num::Unsigned + num::PrimInt + Copy + Clone + core::ops::Not + num::NumCast {}
+pub trait AddressType: num::Unsigned + num::Integer + Copy + Clone + core::ops::Not + num::NumCast + core::ops::Shl<usize, Output = Self> + core::ops::Shr<usize, Output = Self> + From<usize> {}
+
+impl<T> AddressType for T where T: num::Unsigned + num::Integer + Copy + Clone + core::ops::Not + num::NumCast + core::ops::Shl<usize, Output = Self> + core::ops::Shr<usize, Output = Self> + From<usize> {}
+
+
+macro_rules! def_page_iterator {
+    ($name:ident,$page_ty:ty,$addr_trait:path) => {
+
+
+        def_page_iterator!(@range,$name,$page_ty,$addr_trait);
+        def_page_iterator!(@range_inclusive,$name,$page_ty,$addr_trait);
+        def_page_iterator!(@iterator,$name,$page_ty,$addr_trait);
+        //def_page_iterator!(@de_iterator,$name,$page_ty,$addr_trait);
+    };
+
+    (@range,$name:ident,$page_ty:ty,$addr_trait:path) => {
+        impl<const PAGE_OFFSET: usize, A: $crate::AddressType, P: $addr_trait> From<::core::ops::Range<$page_ty>> for $name<PAGE_OFFSET, A, P> {
+            fn from(value: ::core::ops::Range<$page_ty>) -> Self {
+                Self {
+                    start: value.start,
+                    end: value.end,
+                    _a: core::marker::PhantomData,
+                }
+            }
+        }
+    };
+
+    (@range_inclusive,$name:ident,$page_ty:ty,$addr_trait:path) => {
+        impl<const PAGE_OFFSET: usize, A: $crate::AddressType, P: $addr_trait> From<::core::ops::RangeInclusive<$page_ty>> for $name<PAGE_OFFSET, A, P> {
+            fn from(value: ::core::ops::RangeInclusive<$page_ty>) -> Self {
+                Self {
+                    start: *value.start(),
+                    end: *value.end() + A::one(),
+                    _a: core::marker::PhantomData,
+                }
+            }
+        }
+    };
+
+    (@iterator,$name:ident,$page_ty:ty,$addr_trait:path) => {
+        impl<const PAGE_OFFSET: usize, A: $crate::AddressType, P: $addr_trait> ::core::iter::Iterator for $name<PAGE_OFFSET, A, P> {
+            type Item = $page_ty;
+
+            fn next(&mut self) -> Option<Self::Item> {
+                if self.start > self.end {
+                    return None;
+                }
+                let r = self.start;
+                self.start = self.start.checked_add(A::one())?;
+                Some(r)
+            }
+
+            // Note that address cannon rules may cause the iterator to return early
+            fn size_hint(&self) -> (usize, Option<usize>) {
+                let byte_range: A = self.end.base().into_raw() - self.start.base().into_raw();
+                let page_range = num::cast(byte_range / (A::one() << PAGE_OFFSET)).unwrap_or(0);
+                (page_range,Some(page_range))
+            }
+
+            fn nth(&mut self, n: usize) -> Option<Self::Item> {
+                match self.start.checked_add(Into::<A>::into(n)) {
+                    Some(n) => {
+                        self.start = n;
+                        return Some(n)
+                    }
+                    None => {
+                        self.end = self.start;
+                        return None
+                    },
+                }
+            }
+
+            fn last(self) -> Option<Self::Item> {
+                Some(self.end)
+            }
+
+            fn max(self) -> Option<Self::Item> {
+                Some(self.end)
+            }
+
+            fn min(self) -> Option<Self::Item> {
+                Some(self.start)
+            }
+        }
+    };
 
     (@de_iterator,$name:ident,$page_ty:ty,$addr_trait:path) => {
         impl <const PAGE_OFFSET: usize, A: $crate::AddressType, P: $addr_trait> ::core::iter::DoubleEndedIterator for $name<PAGE_OFFSET, A, $page_ty> {
