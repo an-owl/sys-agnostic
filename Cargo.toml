@@ -8,3 +8,6 @@ default_impl_macros = []
 
 [dependencies]
 num = "0.4.3"
+
+[dev-dependencies]
+x86_64 = { version = "0.15", default-features = false }

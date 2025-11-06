@@ -515,7 +515,11 @@ macro_rules! def_page_iterator {
 }
 pub(crate) use def_page_iterator;
 
+#[cfg(test)]
 mod test {
+    use crate::physical_address::PhysicalAddress;
+    use crate::virt_addr::VirtualAddress;
+
     #[test]
     #[ignore]
     fn cast() {
@@ -524,5 +528,95 @@ mod test {
         let _: u32 = num::cast::cast(8usize).unwrap();
         let _: u64 = num::cast::cast(8usize).unwrap();
         let _: u128 = num::cast::cast(8usize).unwrap();
+    }
+
+    impl PhysicalAddress<u64> for x86_64::PhysAddr {
+        fn from_raw(addr: u64) -> Option<Self> {
+            Some(Self::new(addr))
+        }
+
+        fn align_down(self, alignment: impl Into<u64>) -> Self {
+            self.align_down(alignment)
+        }
+
+        fn offset_up(self, by: impl Into<u64>) -> Option<Self> {
+            Some(self + by.into())
+        }
+
+        fn offset_down(self, by: impl Into<u64>) -> Option<Self> {
+            Some(self - by.into())
+        }
+
+        fn into_raw(self) -> u64 {
+            self.as_u64()
+        }
+    }
+
+    #[derive(Copy, Clone, Ord, PartialOrd, Eq, PartialEq)]
+    struct SmallPhysAddr(u32);
+    impl PhysicalAddress<u32> for SmallPhysAddr {
+        fn from_raw(addr: u32) -> Option<Self> {
+            Some(Self(addr))
+        }
+
+        fn align_down(self, alignment: impl Into<u32>) -> Self {
+            let mask = !(alignment.into() - 1);
+            Self(self.0 & mask)
+        }
+
+        fn into_raw(self) -> u32 {
+            self.0
+        }
+    }
+
+    impl VirtualAddress<u64> for x86_64::VirtAddr {
+        fn from_raw(addr: u64) -> Option<Self> {
+            Self::try_new(addr).ok()
+        }
+
+        fn align_down(self, alignment: impl Into<u64>) -> Self {
+            self.align_down(alignment)
+        }
+
+        fn into_raw(self) -> u64 {
+            self.as_u64()
+        }
+    }
+
+    #[test]
+    fn phys_addr_arithmatic() {
+        let a = x86_64::PhysAddr::from_raw(0xdeadbeef).unwrap();
+        assert_eq!(
+            a.align_up(16u64),
+            x86_64::PhysAddr::from_raw(0xdeadbef0).unwrap()
+        );
+        assert_eq!(
+            a.align_down(16u64),
+            x86_64::PhysAddr::from_raw(0xdeadbee0).unwrap()
+        );
+
+        assert_eq!(a.offset_up(1u64), x86_64::PhysAddr::from_raw(0xdeadbef0));
+        assert_eq!(a.offset_down(1u64), x86_64::PhysAddr::from_raw(0xdeadbeee));
+
+        assert_eq!(a.into_raw(), 0xdeadbeef);
+    }
+
+    #[test]
+    fn casting() {
+        let long = x86_64::PhysAddr::from_raw(0xdeadbeef).unwrap();
+        let short: SmallPhysAddr = long.cast().unwrap();
+        assert_eq!(short.into_raw(), 0xdeadbeef);
+    }
+
+    #[test]
+    fn non_cannon_offset() {
+        let a = x86_64::VirtAddr::from_raw(0x7fff_ffff_ffff).unwrap();
+        // SAFETY: This is intentionally non-canonical. `offset_up()` should fail here
+        unsafe {
+            assert_eq!(
+                x86_64::VirtAddr::new_unsafe(0x9000_0000_0000),
+                a.offset_up(1u64).unwrap()
+            );
+        }
     }
 }
