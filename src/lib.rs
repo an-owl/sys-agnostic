@@ -174,7 +174,7 @@ pub mod virt_addr {
     {
         type Output = Self;
 
-        fn sub(mut self, rhs: A) -> Self::Output {
+        fn sub(self, rhs: A) -> Self::Output {
             self.checked_sub(rhs).unwrap()
         }
     }
