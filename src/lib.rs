@@ -158,9 +158,8 @@ pub mod virt_addr {
     {
         type Output = Self;
 
-        fn add(mut self, rhs: A) -> Self::Output {
-            self.base = self.base.offset_up(rhs).expect("Failed to offset address");
-            self
+        fn add(self, rhs: A) -> Self::Output {
+            self.checked_add(rhs).unwrap()
         }
     }
     impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>>
@@ -176,11 +175,7 @@ pub mod virt_addr {
         type Output = Self;
 
         fn sub(mut self, rhs: A) -> Self::Output {
-            self.base = self
-                .base()
-                .offset_down(rhs)
-                .expect("Failed to offset address");
-            self
+            self.checked_sub(rhs).unwrap()
         }
     }
     impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>>
@@ -329,9 +324,8 @@ pub mod physical_address {
     {
         type Output = Self;
 
-        fn add(mut self, rhs: A) -> Self::Output {
-            self.base = self.base.offset_up(rhs).expect("Failed to offset address");
-            self
+        fn add(self, rhs: A) -> Self::Output {
+            self.checked_add(rhs).unwrap()
         }
     }
 
@@ -347,12 +341,8 @@ pub mod physical_address {
     {
         type Output = Self;
 
-        fn sub(mut self, rhs: A) -> Self::Output {
-            self.base = self
-                .base()
-                .offset_down(rhs)
-                .expect("Failed to offset address");
-            self
+        fn sub(self, rhs: A) -> Self::Output {
+            self.checked_sub(rhs).unwrap()
         }
     }
     impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>>
