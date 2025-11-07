@@ -609,6 +609,25 @@ mod test {
     }
 
     #[test]
+    fn virt_addr_arithmatic() {
+        let a = x86_64::VirtAddr::from_raw(0xdeadbeef).unwrap();
+        assert_eq!(
+            a.align_up(16u64),
+            x86_64::VirtAddr::from_raw(0xdeadbef0).unwrap()
+        );
+        assert_eq!(
+            a.align_down(16u64),
+            x86_64::VirtAddr::from_raw(0xdeadbee0).unwrap()
+        );
+
+        assert_eq!(a.offset_up(1u64), x86_64::VirtAddr::from_raw(0xdeadbef0));
+        assert_eq!(a.offset_down(1u64), x86_64::VirtAddr::from_raw(0xdeadbeee));
+
+        assert_eq!(a.into_raw(), 0xdeadbeef);
+    }
+
+    #[test]
+    #[should_panic]
     fn non_cannon_offset() {
         let a = x86_64::VirtAddr::from_raw(0x7fff_ffff_ffff).unwrap();
         // SAFETY: This is intentionally non-canonical. `offset_up()` should fail here
@@ -618,5 +637,8 @@ mod test {
                 a.offset_up(1u64).unwrap()
             );
         }
+        a.offset_up(1u64).unwrap();
+    }
+
     }
 }
