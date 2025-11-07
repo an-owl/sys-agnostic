@@ -481,26 +481,8 @@ macro_rules! def_page_iterator {
                 (page_range,Some(page_range))
             }
 
-            fn nth(&mut self, n: usize) -> Option<Self::Item> {
-                match self.start.checked_add(num::cast::<_,A>(n)?) {
-                    Some(n) => {
-                        self.start = n;
-                        return Some(n)
-                    }
-                    None => {
-                        self.end = self.start;
-                        return None
-                    },
-                }
-            }
-
-            fn last(self) -> Option<Self::Item> {
-                Some(self.end)
-            }
-
-            fn max(self) -> Option<Self::Item> {
-                Some(self.end)
-            }
+            // todo: How do we detect non-canonical regions so we can calculate nth,last,max faster.
+            // See commit #4a9ef13f
 
             fn min(self) -> Option<Self::Item> {
                 Some(self.start)
