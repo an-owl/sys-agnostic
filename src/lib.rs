@@ -659,10 +659,132 @@ mod test {
     fn page_basics() {
         let page =
             crate::virt_addr::Page::<12, _, _>::new_containing(x86_64::VirtAddr::new(0xdeadbeef));
+        assert_eq!(page, x86_64::VirtAddr::new(0xdeadb000));
+
         assert_eq!(page.end(), x86_64::VirtAddr::new(0xdeadbfff));
         assert_eq!(page.base(), x86_64::VirtAddr::new(0xdeadb000));
 
         assert_eq!(page + 1, x86_64::VirtAddr::new(0xdeadc000));
         assert_eq!(page - 1, x86_64::VirtAddr::new(0xdeada000));
+
+        assert_eq!(
+            crate::virt_addr::Page::<12, _, _>::new_containing(x86_64::VirtAddr::new(
+                0x7fff_ffff_ffff
+            ))
+            .checked_add(1u64),
+            None
+        );
+        assert_eq!(
+            crate::virt_addr::Page::<12, _, _>::new_containing(x86_64::VirtAddr::new(
+                0xFFFF800000000000
+            ))
+            .checked_sub(1u64),
+            None
+        );
+    }
+
+    #[test]
+    #[should_panic]
+    fn page_from_bad_addr() {
+        crate::virt_addr::Page::<12, _, _>::new_from_base(x86_64::VirtAddr::new(0xdeadbeef))
+            .unwrap();
+    }
+
+    #[test]
+    fn frame_basics() {
+        let page = crate::physical_address::PhysicalFrame::<12, _, _>::new_containing(
+            x86_64::PhysAddr::new(0xdeadbeef),
+        );
+        assert_eq!(page, x86_64::PhysAddr::new(0xdeadb000));
+
+        assert_eq!(page.end(), x86_64::PhysAddr::new(0xdeadbfff));
+        assert_eq!(page.base(), x86_64::PhysAddr::new(0xdeadb000));
+
+        assert_eq!(page + 1, x86_64::PhysAddr::new(0xdeadc000));
+        assert_eq!(page - 1, x86_64::PhysAddr::new(0xdeada000));
+    }
+
+    #[test]
+    #[should_panic]
+    fn frame_from_bad_addr() {
+        crate::physical_address::PhysicalFrame::<12, _, _>::new_from_base(x86_64::PhysAddr::new(
+            0xdeadbeef,
+        ))
+        .unwrap();
+    }
+
+    #[test]
+    fn page_iter() {
+        let range_start =
+            crate::virt_addr::Page::<12, _, _>::new_from_base(x86_64::VirtAddr::new(0x0)).unwrap();
+        let range_end =
+            crate::virt_addr::Page::new_from_base(x86_64::VirtAddr::new(0x20_0000)).unwrap();
+
+        let mut max = range_start;
+        for i in crate::virt_addr::PageIterator::from(range_start..range_end) {
+            max = max.max(i)
+        }
+        assert_eq!(max, range_end - 1);
+
+        for i in crate::virt_addr::PageIterator::from(range_start..=range_end) {
+            max = max.max(i)
+        }
+        assert_eq!(max, range_end);
+
+        assert_eq!(
+            crate::virt_addr::PageIterator::from(range_start..range_end).count(),
+            512
+        );
+        assert_eq!(
+            crate::virt_addr::PageIterator::from(range_start..=range_end)
+                .min()
+                .unwrap(),
+            range_start
+        );
+        assert_eq!(
+            crate::virt_addr::PageIterator::from(range_start..=range_end)
+                .max()
+                .unwrap(),
+            range_end
+        );
+    }
+
+    #[test]
+    fn frame_iter() {
+        let range_start = crate::physical_address::PhysicalFrame::<12, _, _>::new_from_base(
+            x86_64::PhysAddr::new(0x0),
+        )
+        .unwrap();
+        let range_end =
+            crate::physical_address::PhysicalFrame::new_from_base(x86_64::PhysAddr::new(0x20_0000))
+                .unwrap();
+
+        let mut max = range_start;
+        for i in crate::physical_address::FrameIterator::from(range_start..range_end) {
+            max = max.max(i)
+        }
+        assert_eq!(max, range_end - 1);
+
+        for i in crate::physical_address::FrameIterator::from(range_start..=range_end) {
+            max = max.max(i)
+        }
+        assert_eq!(max, range_end);
+
+        assert_eq!(
+            crate::physical_address::FrameIterator::from(range_start..range_end).count(),
+            512
+        );
+        assert_eq!(
+            crate::physical_address::FrameIterator::from(range_start..=range_end)
+                .min()
+                .unwrap(),
+            range_start
+        );
+        assert_eq!(
+            crate::physical_address::FrameIterator::from(range_start..=range_end)
+                .max()
+                .unwrap(),
+            range_end
+        );
     }
 }
