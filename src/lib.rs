@@ -186,6 +186,7 @@ pub mod virt_addr {
         }
     }
 
+    #[derive(Debug)]
     pub struct PageIterator<const PAGE_OFFSET: usize, A: crate::AddressType, P: VirtualAddress<A>> {
         start: Page<PAGE_OFFSET, A, P>,
         end: Page<PAGE_OFFSET, A, P>,
@@ -368,6 +369,7 @@ pub mod physical_address {
         }
     }
 
+    #[derive(Debug)]
     pub struct FrameIterator<const PAGE_OFFSET: usize, A: crate::AddressType, P: PhysicalAddress<A>> {
         start: PhysicalFrame<PAGE_OFFSET, A, P>,
         end: PhysicalFrame<PAGE_OFFSET, A, P>,
