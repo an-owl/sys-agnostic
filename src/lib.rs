@@ -432,7 +432,7 @@ macro_rules! def_page_iterator {
         def_page_iterator!(@range,$name,$page_ty,$addr_trait);
         def_page_iterator!(@range_inclusive,$name,$page_ty,$addr_trait);
         def_page_iterator!(@iterator,$name,$page_ty,$addr_trait);
-        //def_page_iterator!(@de_iterator,$name,$page_ty,$addr_trait);
+        def_page_iterator!(@de_iterator,$name,$page_ty,$addr_trait);
     };
 
     (@range,$name:ident,$page_ty:ty,$addr_trait:path) => {
@@ -440,7 +440,7 @@ macro_rules! def_page_iterator {
             fn from(value: ::core::ops::Range<$page_ty>) -> Self {
                 Self {
                     start: value.start,
-                    end: value.end,
+                    end: value.end - A::one(),
                     _a: core::marker::PhantomData,
                 }
             }
@@ -452,7 +452,7 @@ macro_rules! def_page_iterator {
             fn from(value: ::core::ops::RangeInclusive<$page_ty>) -> Self {
                 Self {
                     start: *value.start(),
-                    end: *value.end() + A::one(),
+                    end: *value.end(),
                     _a: core::marker::PhantomData,
                 }
             }
@@ -507,11 +507,11 @@ macro_rules! def_page_iterator {
     };
 
     (@de_iterator,$name:ident,$page_ty:ty,$addr_trait:path) => {
-        impl <const PAGE_OFFSET: usize, A: $crate::AddressType, P: $addr_trait> ::core::iter::DoubleEndedIterator for $name<PAGE_OFFSET, A, $page_ty> {
+        impl <const PAGE_OFFSET: usize, A: $crate::AddressType, P: $addr_trait> ::core::iter::DoubleEndedIterator for $name<PAGE_OFFSET, A, P> {
             fn next_back(&mut self) -> Option<Self::Item> {
                 if self.end > self.start {
                     let r = self.end;
-                    self.end = self.end.checked_sub(1)?;
+                    self.end = self.end.checked_sub(A::one())?;
                     Some(r)
                 } else {
                     None
@@ -519,9 +519,9 @@ macro_rules! def_page_iterator {
             }
 
             fn nth_back(&mut self, n: usize) -> Option<Self::Item> {
-                match self.end.checked_sub(n) {
+                match self.end.checked_sub(num::cast::<_,A>(n).expect("Out of bounds")) {
                     Some(r) => {
-                        self.end = self.end.checked_sub(n+1).unwrap_or(r);
+                        self.end = self.end.checked_sub(num::cast::<_,A>(n).expect("Out of bounds")+A::one()).unwrap_or(r);
                         return Some(r)
                     },
                     None => {
