@@ -99,7 +99,7 @@ pub mod virt_addr {
         }
 
         /// Returns the base address of the page.
-        pub fn base(self) -> V {
+        pub fn base(&self) -> V {
             self.base
         }
 
@@ -107,7 +107,7 @@ pub mod virt_addr {
         ///
         /// e.g. if `page.base()` is `4096` and `PAGE_OFFSET` is `12` (page size of `4096`) then
         /// `page.end()` will return `8191`.
-        pub fn end(self) -> V {
+        pub fn end(&self) -> V {
             // This wont overflow, because that requires teh arch to have a non-page-aligned address boundary.
             self.base
                 .offset_up((A::one() << PAGE_OFFSET) - A::one())
@@ -270,7 +270,7 @@ pub mod physical_address {
         }
 
         /// Returns the base address of the page.
-        pub fn base(self) -> P {
+        pub fn base(&self) -> P {
             self.base
         }
 
@@ -278,7 +278,7 @@ pub mod physical_address {
         ///
         /// e.g. if `page.base()` is `4096` and `PAGE_OFFSET` is `12` (page size of `4096`) then
         /// `page.end()` will return `8191`.
-        pub fn end(self) -> P {
+        pub fn end(&self) -> P {
             // I dont expect that this can return a non-canonical address. Because I dont expect it to be possible for any architecture to not end on a page boundary
             self.base
                 .offset_up((A::one() << PAGE_OFFSET) - A::one())
