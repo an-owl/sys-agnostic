@@ -138,6 +138,21 @@ pub mod virt_addr {
         }
     }
 
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> PartialEq<V>
+        for Page<PAGE_OFFSET, A, V>
+    {
+        fn eq(&self, rhs: &V) -> bool {
+            self.base.eq(rhs)
+        }
+    }
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> PartialOrd<V>
+        for Page<PAGE_OFFSET, A, V>
+    {
+        fn partial_cmp(&self, rhs: &V) -> Option<std::cmp::Ordering> {
+            self.base.partial_cmp(rhs)
+        }
+    }
+
     impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: VirtualAddress<A>> core::ops::Add<A>
         for Page<PAGE_OFFSET, A, V>
     {
@@ -345,6 +360,21 @@ pub mod physical_address {
     {
         fn sub_assign(&mut self, rhs: A) {
             *self = *self - rhs;
+        }
+    }
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>> PartialEq<V>
+        for PhysicalFrame<PAGE_OFFSET, A, V>
+    {
+        fn eq(&self, other: &V) -> bool {
+            self.base.eq(other)
+        }
+    }
+
+    impl<const PAGE_OFFSET: usize, A: crate::AddressType, V: PhysicalAddress<A>> PartialOrd<V>
+        for PhysicalFrame<PAGE_OFFSET, A, V>
+    {
+        fn partial_cmp(&self, other: &V) -> Option<core::cmp::Ordering> {
+            self.base.partial_cmp(other)
         }
     }
 
@@ -630,15 +660,17 @@ mod test {
     #[should_panic]
     fn non_cannon_offset() {
         let a = x86_64::VirtAddr::from_raw(0x7fff_ffff_ffff).unwrap();
-        // SAFETY: This is intentionally non-canonical. `offset_up()` should fail here
-        unsafe {
-            assert_eq!(
-                x86_64::VirtAddr::new_unsafe(0x9000_0000_0000),
-                a.offset_up(1u64).unwrap()
-            );
-        }
         a.offset_up(1u64).unwrap();
     }
 
+    #[test]
+    fn page_basics() {
+        let page =
+            crate::virt_addr::Page::<12, _, _>::new_containing(x86_64::VirtAddr::new(0xdeadbeef));
+        assert_eq!(page.end(), x86_64::VirtAddr::new(0xdeadbfff));
+        assert_eq!(page.base(), x86_64::VirtAddr::new(0xdeadb000));
+
+        assert_eq!(page + 1, x86_64::VirtAddr::new(0xdeadc000));
+        assert_eq!(page - 1, x86_64::VirtAddr::new(0xdeada000));
     }
 }
