@@ -818,4 +818,31 @@ mod test {
             crate::virt_addr::Page::new_from_base(x86_64::VirtAddr::new(0x7fff_ffff_f000)).unwrap()
         );
     }
+
+    #[test]
+    fn page_iterator_double_ended() {
+        use x86_64::VirtAddr;
+        let start = crate::virt_addr::Page::<12, _, _>::new_from_base(VirtAddr::new(0)).unwrap();
+        let end =
+            crate::virt_addr::Page::<12, _, _>::new_from_base(VirtAddr::new(0x1_0000)).unwrap();
+        let mut iter = crate::virt_addr::PageIterator::from(start..end);
+
+        assert_eq!(iter.next().unwrap(), VirtAddr::new(0));
+        assert_eq!(iter.next_back().unwrap(), VirtAddr::new(0xf000));
+        assert_eq!(iter.next().unwrap(), VirtAddr::new(0x1000));
+        assert_eq!(iter.next_back().unwrap(), VirtAddr::new(0xe000));
+        assert_eq!(iter.next().unwrap(), VirtAddr::new(0x2000));
+        assert_eq!(iter.next_back().unwrap(), VirtAddr::new(0xd000));
+        assert_eq!(iter.next().unwrap(), VirtAddr::new(0x3000));
+        assert_eq!(iter.next_back().unwrap(), VirtAddr::new(0xc000));
+        assert_eq!(iter.next().unwrap(), VirtAddr::new(0x4000));
+        assert_eq!(iter.next_back().unwrap(), VirtAddr::new(0xb000));
+        assert_eq!(iter.next().unwrap(), VirtAddr::new(0x5000));
+        assert_eq!(iter.next_back().unwrap(), VirtAddr::new(0xa000));
+        assert_eq!(iter.next().unwrap(), VirtAddr::new(0x6000));
+        assert_eq!(iter.next_back().unwrap(), VirtAddr::new(0x9000));
+        assert_eq!(iter.next().unwrap(), VirtAddr::new(0x7000));
+        assert_eq!(iter.next_back().unwrap(), VirtAddr::new(0x8000));
+        assert_eq!(iter.next(), None);
+    }
 }
