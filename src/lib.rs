@@ -188,8 +188,9 @@ pub mod virt_addr {
 
     #[derive(Debug)]
     pub struct PageIterator<const PAGE_OFFSET: usize, A: crate::AddressType, P: VirtualAddress<A>> {
-        start: Page<PAGE_OFFSET, A, P>,
-        end: Page<PAGE_OFFSET, A, P>,
+        start: Option<Page<PAGE_OFFSET, A, P>>,
+        end: Option<Page<PAGE_OFFSET, A, P>>,
+        incl: super::Inclusivity,
         _a: std::marker::PhantomData<A>,
     }
 
@@ -371,8 +372,9 @@ pub mod physical_address {
 
     #[derive(Debug)]
     pub struct FrameIterator<const PAGE_OFFSET: usize, A: crate::AddressType, P: PhysicalAddress<A>> {
-        start: PhysicalFrame<PAGE_OFFSET, A, P>,
-        end: PhysicalFrame<PAGE_OFFSET, A, P>,
+        start: Option<PhysicalFrame<PAGE_OFFSET, A, P>>,
+        end: Option<PhysicalFrame<PAGE_OFFSET, A, P>>,
+        incl: super::Inclusivity,
         _a: std::marker::PhantomData<A>,
     }
 
@@ -441,8 +443,9 @@ macro_rules! def_page_iterator {
         impl<const PAGE_OFFSET: usize, A: $crate::AddressType, P: $addr_trait> From<::core::ops::Range<$page_ty>> for $name<PAGE_OFFSET, A, P> {
             fn from(value: ::core::ops::Range<$page_ty>) -> Self {
                 Self {
-                    start: value.start,
-                    end: value.end - A::one(),
+                    start: Some(value.start),
+                    end: Some(value.end),
+                    incl: $crate::Inclusivity::NonInclusive,
                     _a: core::marker::PhantomData,
                 }
             }
@@ -453,8 +456,9 @@ macro_rules! def_page_iterator {
         impl<const PAGE_OFFSET: usize, A: $crate::AddressType, P: $addr_trait> From<::core::ops::RangeInclusive<$page_ty>> for $name<PAGE_OFFSET, A, P> {
             fn from(value: ::core::ops::RangeInclusive<$page_ty>) -> Self {
                 Self {
-                    start: *value.start(),
-                    end: *value.end(),
+                    start: Some(*value.start()),
+                    end: Some(*value.end()),
+                    incl: $crate::Inclusivity::Inclusive,
                     _a: core::marker::PhantomData,
                 }
             }
@@ -466,17 +470,19 @@ macro_rules! def_page_iterator {
             type Item = $page_ty;
 
             fn next(&mut self) -> Option<Self::Item> {
-                if self.start > self.end {
+                if self.incl.exhausted(self.start?, self.end?) {
                     return None;
                 }
                 let r = self.start;
-                self.start = self.start.checked_add(A::one())?;
-                Some(r)
+                self.start = self.start.map(|i| i.checked_add(A::one())).flatten();
+                r
             }
 
             // Note that address cannon rules may cause the iterator to return early
             fn size_hint(&self) -> (usize, Option<usize>) {
-                let byte_range: A = self.end.base().into_raw() - self.start.base().into_raw();
+                let Some(start) = self.start else {return (0, Some(0))};
+                let Some(end) = self.end else {return (0, Some(0))};
+                let byte_range: A = end.base().into_raw() - start.base().into_raw();
                 let page_range = num::cast(byte_range / (A::one() << PAGE_OFFSET)).unwrap_or(0);
                 (page_range,Some(page_range))
             }
@@ -485,7 +491,7 @@ macro_rules! def_page_iterator {
             // See commit #4a9ef13f
 
             fn min(self) -> Option<Self::Item> {
-                Some(self.start)
+                self.start
             }
         }
     };
@@ -493,19 +499,26 @@ macro_rules! def_page_iterator {
     (@de_iterator,$name:ident,$page_ty:ty,$addr_trait:path) => {
         impl <const PAGE_OFFSET: usize, A: $crate::AddressType, P: $addr_trait> ::core::iter::DoubleEndedIterator for $name<PAGE_OFFSET, A, P> {
             fn next_back(&mut self) -> Option<Self::Item> {
-                if self.end > self.start {
-                    let r = self.end;
-                    self.end = self.end.checked_sub(A::one())?;
-                    Some(r)
+                if self.incl.exhausted(self.start, self.end) {
+                    match self.incl {
+                        $crate::Inclusivity::NonInclusive => {
+                            self.end = self.end.map(|i| i.checked_sub(A::one())).flatten();
+                            self.end
+                        },
+                        $crate::Inclusivity::Inclusive => {
+                            let Some(end) = self.end else {return None};
+                            core::mem::replace(&mut self.end, end.checked_sub(A::one()))
+                        }
+                    }
                 } else {
                     None
                 }
             }
 
             fn nth_back(&mut self, n: usize) -> Option<Self::Item> {
-                match self.end.checked_sub(num::cast::<_,A>(n).expect("Out of bounds")) {
+                match self.end.map(|i| i.checked_sub(num::cast::<_,A>(n).expect("Out of bounds"))).flatten() {
                     Some(r) => {
-                        self.end = self.end.checked_sub(num::cast::<_,A>(n).expect("Out of bounds")+A::one()).unwrap_or(r);
+                        self.end = self.end.map(|i| i.checked_sub(num::cast::<_,A>(n).expect("Out of bounds")+A::one()).unwrap_or(r));
                         return Some(r)
                     },
                     None => {
@@ -518,6 +531,23 @@ macro_rules! def_page_iterator {
     };
 }
 pub(crate) use def_page_iterator;
+
+// note: this exists because I'm to damn lazy to change the macro
+// It's easier to add this than to think about how to get the iterators to work with (non)inclusive markers.
+#[derive(Debug, Copy, Clone)]
+enum Inclusivity {
+    NonInclusive,
+    Inclusive,
+}
+
+impl Inclusivity {
+    fn exhausted<A: Ord>(&self, start: A, end: A) -> bool {
+        match self {
+            Inclusivity::NonInclusive => start >= end,
+            Inclusivity::Inclusive => start > end,
+        }
+    }
+}
 
 #[cfg(test)]
 mod test {
@@ -767,6 +797,25 @@ mod test {
                 .max()
                 .unwrap(),
             range_end
+        );
+    }
+
+    #[test]
+    fn iter_hits_non_canonical() {
+        let start = crate::virt_addr::Page::<12, _, _>::new_from_base(x86_64::VirtAddr::new(
+            0x7fff_ffff_0000,
+        ))
+        .unwrap();
+        let end = crate::virt_addr::Page::<12, _, _>::new_from_base(x86_64::VirtAddr::new(
+            0xFFFF800000000000,
+        ))
+        .unwrap();
+
+        assert_eq!(
+            crate::virt_addr::PageIterator::from(start..=end)
+                .max()
+                .unwrap(),
+            crate::virt_addr::Page::new_from_base(x86_64::VirtAddr::new(0x7fff_ffff_f000)).unwrap()
         );
     }
 }
