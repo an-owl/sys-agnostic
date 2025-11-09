@@ -499,32 +499,19 @@ macro_rules! def_page_iterator {
     (@de_iterator,$name:ident,$page_ty:ty,$addr_trait:path) => {
         impl <const PAGE_OFFSET: usize, A: $crate::AddressType, P: $addr_trait> ::core::iter::DoubleEndedIterator for $name<PAGE_OFFSET, A, P> {
             fn next_back(&mut self) -> Option<Self::Item> {
-                if self.incl.exhausted(self.start, self.end) {
-                    match self.incl {
-                        $crate::Inclusivity::NonInclusive => {
-                            self.end = self.end.map(|i| i.checked_sub(A::one())).flatten();
-                            self.end
-                        },
-                        $crate::Inclusivity::Inclusive => {
-                            let Some(end) = self.end else {return None};
-                            core::mem::replace(&mut self.end, end.checked_sub(A::one()))
-                        }
-                    }
-                } else {
-                    None
+                if self.incl.exhausted(self.start?, self.end?) {
+                    return None
                 }
-            }
 
-            fn nth_back(&mut self, n: usize) -> Option<Self::Item> {
-                match self.end.map(|i| i.checked_sub(num::cast::<_,A>(n).expect("Out of bounds"))).flatten() {
-                    Some(r) => {
-                        self.end = self.end.map(|i| i.checked_sub(num::cast::<_,A>(n).expect("Out of bounds")+A::one()).unwrap_or(r));
-                        return Some(r)
+                match self.incl {
+                    $crate::Inclusivity::NonInclusive => {
+                        self.end = self.end.map(|i| i.checked_sub(A::one())).flatten();
+                        self.end
                     },
-                    None => {
-                        self.end = self.start;
-                        return None
-                    },
+                    $crate::Inclusivity::Inclusive => {
+                        let Some(end) = self.end else {return None};
+                        core::mem::replace(&mut self.end, end.checked_sub(A::one()))
+                    }
                 }
             }
         }
